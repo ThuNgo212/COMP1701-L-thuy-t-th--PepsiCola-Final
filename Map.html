@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Planner - Chương trình tham quan du lịch</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#f4f6f8}
+.header{height:60px;background:#198754;color:#fff;display:flex;align-items:center;padding:0 24px;font-size:21px;font-weight:bold}
+.container{display:flex;height:calc(100vh - 60px)}
+.side{width:380px;background:#fff;padding:16px;overflow-y:auto;box-shadow:2px 0 5px rgba(0,0,0,.1)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+button{padding:10px;background:#198754;color:#fff;border:0;border-radius:6px;cursor:pointer;font-size:13px}
+button:hover{background:#146c43}
+.tabs button{flex:1;background:#6c757d}.tabs button.on{background:#198754}
+.go{width:100%;margin-top:12px}
+.status{padding:9px 11px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:12px}
+.ok{background:#e8f5e9;color:#146c43}.warn{background:#fff3cd;color:#664d03}.error{background:#f8d7da;color:#842029}
+label{display:block;margin:10px 0 4px;font-weight:bold;font-size:13px}
+select{width:100%;padding:8px;border:1px solid #ccc;border-radius:6px}
+.hide{display:none}
+.list{list-style:none;border:1px solid #eee;border-radius:6px;max-height:260px;overflow-y:auto}
+.list li{padding:8px;border-bottom:1px solid #eee;font-size:14px}
+#p1 .list li{cursor:pointer}#p1 .list li:hover{background:#f1f8f4}
+.list label{display:flex;gap:8px;align-items:center;margin:0;font-weight:normal;cursor:pointer}
+.chk{margin:0}
+.opt{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}
+#result h3{margin:16px 0 6px;color:#198754;font-size:16px}
+.route{padding-left:24px;margin:8px 0}.route li{padding:7px 0;border-bottom:1px solid #eee;font-size:14px}
+.route small{color:#666}
+.total{background:#e8f5e9;padding:12px;border-radius:8px;margin-top:10px}.total strong{color:#198754;font-size:20px}
+#map{flex:1;height:100%;background:#fff}
+.leaflet-container{background:#fff}
+.diem{width:28px;height:28px;line-height:24px;border-radius:50%;color:#fff;font-weight:bold;font-size:12px;text-align:center;border:2px solid #fff;box-shadow:0 0 4px #555}
+</style></head><body>
+<div class="header">Travel Planner - Chương trình tham quan du lịch</div>
+<div class="container">
+ <div class="side">
+  <div class="tabs"><button id="t1" class="on">1. Danh sách</button><button id="t2">2. Tìm đường</button><button id="t3">3. Lộ trình</button></div>
+  <div id="status" class="status warn">Đang tải dữ liệu...</div>
+
+  <div id="p1"><ul class="list" id="placeList"></ul></div>
+
+  <div id="p2" class="hide">
+   <label>Chọn địa điểm xuất phát</label><select id="a2"></select>
+   <label>Chọn địa điểm đến</label><select id="b2"></select>
+   <button class="go" id="go2">Tìm đường ngắn nhất</button>
+  </div>
+
+  <div id="p3" class="hide">
+   <label>Chọn địa điểm xuất phát</label><select id="s3"></select>
+   <label>Các địa điểm muốn ghé</label><ul class="list" id="chk"></ul>
+   <label>Chế độ</label>
+   <select id="mode"><option value="1">Đi tới điểm gần nhất trước (nhanh, gần đúng)</option><option value="2">Thứ tự tối ưu (Held-Karp, tối đa 15 điểm)</option></select>
+   <div class="opt"><input type="checkbox" id="quayVe"><label for="quayVe" style="margin:0;font-weight:normal">Quay về điểm xuất phát</label></div>
+   <button class="go" id="go3">Lập lộ trình</button>
+  </div>
+
+  <div id="result"></div>
+ </div>
+ <div id="map"></div>
+</div>
+
+<!-- du_lieu.js do chương trình C++ ghi ra (cùng thư mục với Map.html) -->
+<script src="du_lieu.js" charset="utf-8"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function setStatus(k, t){ $('status').className = 'status ' + k; $('status').textContent = t; }
+
+const map = L.map('map', {attributionControl:false}).setView([10.7769, 106.7009], 13);   // nền trắng, không tile
+if (typeof DU_LIEU === 'undefined') {
+  setStatus('error', 'Không tìm thấy du_lieu.js. Hãy chạy chương trình C++ trước và để Map.html cùng thư mục.');
+} else init();
+
+function init() {
+  const P = DU_LIEU.diaDiem, E = DU_LIEU.duong, n = P.length, TOI_DA = 15;
+  const markers = []; let routeLayer = null;
+
+  // ---------- Đồ thị + thuật toán (giống ThamQuan / Dijkstra bên C++) ----------
+  const adj = Array.from({length:n}, () => []);
+  E.forEach(([u, v, w]) => { adj[u].push([v, w]); adj[v].push([u, w]); });
+  const kmCanh = new Map(E.map(([u, v, w]) => [Math.min(u,v) + '-' + Math.max(u,v), w]));
+
+  function dijkstra(s) {
+    const d = Array(n).fill(Infinity), pre = Array(n).fill(-1), xong = Array(n).fill(false);
+    d[s] = 0;
+    for (let it = 0; it < n; it++) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!xong[i] && (u < 0 || d[i] < d[u])) u = i;
+      if (u < 0 || d[u] === Infinity) break;
+      xong[u] = true;
+      for (const [v, w] of adj[u]) if (d[u] + w < d[v]) { d[v] = d[u] + w; pre[v] = u; }
+    }
+    return {d, pre};
+  }
+  function truyVet(r, t) { const a = []; for (let x = t; x !== -1; x = r.pre[x]) a.push(x); return a.reverse(); }
+
+  // Ghép các đoạn ngắn nhất theo thứ tự ghé thành lộ trình đầy đủ
+  function ghep(thuTu) {
+    const duongDi = [], chang = []; let tong = 0;
+    for (let i = 0; i + 1 < thuTu.length; i++) {
+      const r = dijkstra(thuTu[i]), b = thuTu[i + 1];
+      if (r.d[b] === Infinity) return {loi: 'Không có đường đi giữa ' + P[thuTu[i]].ten + ' và ' + P[b].ten};
+      const p = truyVet(r, b);
+      chang.push({den: b, km: r.d[b], path: p});
+      duongDi.push(...(duongDi.length ? p.slice(1) : p));
+      tong += r.d[b];
+    }
+    if (thuTu.length === 1) duongDi.push(thuTu[0]);
+    return {thuTu, chang, duongDi, tong};
+  }
+
+  function thamLam(s, cg, quayVe) {
+    const conLai = cg.slice(), tt = [s]; let cur = s;
+    while (conLai.length) {
+      const r = dijkstra(cur); let bi = -1, bd = Infinity;
+      conLai.forEach((v, i) => { if (r.d[v] < bd) { bd = r.d[v]; bi = i; } });
+      if (bi < 0) return {loi: 'Một số địa điểm không thể đến được từ ' + P[cur].ten};
+      cur = conLai.splice(bi, 1)[0]; tt.push(cur);
+    }
+    if (quayVe && tt.length > 1) tt.push(s);
+    return ghep(tt);
+  }
+
+  function toiUu(s, cg, quayVe) {
+    const k = cg.length;
+    if (k > TOI_DA) return {loi: 'Quá nhiều địa điểm để tìm thứ tự tối ưu (tối đa ' + TOI_DA + '). Hãy dùng chế độ gần nhất.'};
+    const nut = [s, ...cg], d = nut.map(a => { const r = dijkstra(a); return nut.map(b => r.d[b]); });
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k; j++)
+      if (i !== j && d[i][j] === Infinity) return {loi: 'Có địa điểm không thể đến được, không thể lập lộ trình.'};
+    const T = 1 << k;
+    const dp = Array.from({length: T}, () => Array(k).fill(Infinity)), cha = Array.from({length: T}, () => Array(k).fill(-1));
+    for (let i = 0; i < k; i++) dp[1 << i][i] = d[0][i + 1];
+    for (let m = 1; m < T; m++) for (let i = 0; i < k; i++) {
+      if (!(m & (1 << i)) || dp[m][i] === Infinity) continue;
+      for (let j = 0; j < k; j++) {
+        if (m & (1 << j)) continue;
+        const nm = m | (1 << j), nd = dp[m][i] + d[i + 1][j + 1];
+        if (nd < dp[nm][j]) { dp[nm][j] = nd; cha[nm][j] = i; }
+      }
+    }
+    let cuoi = -1, tot = Infinity;
+    for (let i = 0; i < k; i++) { const c = dp[T - 1][i] + (quayVe ? d[i + 1][0] : 0); if (c < tot) { tot = c; cuoi = i; } }
+    const ngich = []; let m = T - 1, cur = cuoi;
+    while (cur !== -1) { ngich.push(nut[cur + 1]); const p = cha[m][cur]; m ^= (1 << cur); cur = p; }
+    const tt = [s, ...ngich.reverse()]; if (quayVe) tt.push(s);
+    return ghep(tt);
+  }
+
+  // ---------- Bản đồ ----------
+  const icon = (mau, nhan) => L.divIcon({className: '', html: '<div class="diem" style="background:' + mau + '">' + nhan + '</div>', iconSize: [28, 28], iconAnchor: [14, 14]});
+
+  E.forEach(([u, v, w]) => L.polyline([[P[u].lat, P[u].lng], [P[v].lat, P[v].lng]],
+    {color: '#9aa5b1', weight: 2, opacity: .7, dashArray: '4 6'}).addTo(map).bindTooltip(w + ' km'));
+
+  P.forEach((p, i) => {
+    const m = L.marker([p.lat, p.lng], {icon: icon('#8c8c8c', '')}).addTo(map);
+    m.bindPopup('<b>' + esc(p.ten) + '</b><br>Địa chỉ: ' + esc(p.diaChi || 'Chưa cập nhật') + '<br>Giờ mở cửa: ' + esc(p.gioMoCua || 'Chưa cập nhật'));
+    markers.push(m);
+  });
+
+  function datIcon(thuTu) {
+    const thuTuIdx = new Map();
+    (thuTu || []).forEach((id, i) => { if (!thuTuIdx.has(id)) thuTuIdx.set(id, i); });
+    markers.forEach((m, i) => m.setIcon(!thuTuIdx.has(i) ? icon('#8c8c8c', '')
+      : thuTuIdx.get(i) === 0 ? icon('#198754', 'BĐ') : icon('#fd7e14', thuTuIdx.get(i))));
+  }
+  function xoaLoTrinh() { if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } datIcon(null); $('result').innerHTML = ''; }
+
+  // ---------- Hiển thị kết quả (giống ThamQuan::inLoTrinh) ----------
+  function hienKetQua(res, tieuDe) {
+    xoaLoTrinh();
+    if (res.loi) { setStatus('error', res.loi); return; }
+    setStatus('ok', 'Đã lập lộ trình (Dijkstra).');
+    datIcon(res.thuTu);
+    routeLayer = L.polyline(res.duongDi.map(i => [P[i].lat, P[i].lng]), {color: '#dc3545', weight: 5, opacity: .85}).addTo(map);
+    map.fitBounds(routeLayer.getBounds(), {padding: [40, 40]});
+
+    let h = '<h3>' + esc(tieuDe) + '</h3><p><b>Thứ tự tham quan:</b> ' + esc(res.thuTu.map(i => P[i].ten).join(' → ')) + '</p><ol class="route">';
+    res.chang.forEach((c, i) => {
+      const veXP = (i === res.chang.length - 1 && c.den === res.thuTu[0]);
+      h += '<li><b>' + esc(P[c.den].ten) + '</b>' + (veXP ? ' (quay về xuất phát)' : '') + ' (' + c.km.toFixed(2) + ' km)<br><small>' +
+           esc(c.path.map(x => P[x].ten).join(' → ')) + '</small></li>';
+    });
+    $('result').innerHTML = h + '</ol><div class="total">Tổng quãng đường<br><strong>' + res.tong.toFixed(2) + ' km</strong></div>';
+  }
+
+  // ---------- Giao diện 3 chức năng (giống menu Console) ----------
+  const opts = P.map((p, i) => '<option value="' + i + '">' + (i + 1) + '. ' + esc(p.ten) + '</option>').join('');
+  ['a2', 'b2', 's3'].forEach(id => $(id).innerHTML = opts);
+  $('b2').value = Math.min(1, n - 1);
+
+  P.forEach((p, i) => {   // chức năng 1: danh sách, bấm để xem trên bản đồ
+    const li = document.createElement('li'); li.textContent = (i + 1) + '. ' + p.ten;
+    li.onclick = () => { map.flyTo([p.lat, p.lng], 16); markers[i].openPopup(); };
+    $('placeList').appendChild(li);
+  });
+  $('chk').innerHTML = P.map((p, i) => '<li><label><input type="checkbox" class="chk" value="' + i + '"> ' + (i + 1) + '. ' + esc(p.ten) + '</label></li>').join('');
+
+  function capNhatChk() {   // điểm xuất phát không được chọn lại làm điểm cần ghé
+    document.querySelectorAll('.chk').forEach(c => { const x = +c.value === +$('s3').value; if (x) c.checked = false; c.disabled = x; });
+  }
+  $('s3').onchange = capNhatChk; capNhatChk();
+
+  function tab(k) {
+    [1, 2, 3].forEach(i => { $('p' + i).classList.toggle('hide', i !== k); $('t' + i).classList.toggle('on', i === k); });
+    xoaLoTrinh();
+    setStatus('ok', k === 1 ? 'Danh sách ' + n + ' địa điểm. Bấm vào tên để xem trên bản đồ.' :
+                    k === 2 ? 'Chọn 2 địa điểm khác nhau rồi bấm "Tìm đường ngắn nhất".' :
+                              'Chọn điểm xuất phát, các điểm muốn ghé và chế độ.');
+  }
+  [1, 2, 3].forEach(k => $('t' + k).onclick = () => tab(k));
+
+  $('go2').onclick = () => {   // chức năng 2
+    const a = +$('a2').value, b = +$('b2').value;
+    if (a === b) { xoaLoTrinh(); setStatus('error', 'Hai địa điểm trùng nhau.'); return; }
+    hienKetQua(ghep([a, b]), 'Đường đi ngắn nhất: ' + P[a].ten + ' → ' + P[b].ten);
+  };
+  $('go3').onclick = () => {   // chức năng 3
+    const s = +$('s3').value, cg = [...document.querySelectorAll('.chk:checked')].map(c => +c.value);
+    if (cg.length === 0) { xoaLoTrinh(); setStatus('error', 'Hãy chọn ít nhất một địa điểm muốn ghé.'); return; }
+    const quayVe = $('quayVe').checked, cheDo = $('mode').value;
+    hienKetQua(cheDo === '1' ? thamLam(s, cg, quayVe) : toiUu(s, cg, quayVe),
+      (cheDo === '1' ? 'Tham lam - đi tới điểm gần nhất trước' : 'Thứ tự tối ưu (Held-Karp)') + (quayVe ? ', quay về xuất phát' : ', không quay về'));
+  };
+
+  tab(1);
+}
+</script></body></html>
