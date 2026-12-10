@@ -1,0 +1,63 @@
+# depslib dependency file v1.0
+1796887802 source:c:\c++\ltdtfinal\src\console.cpp
+	"Console.h"
+	<cstdlib>
+
+1796887802 c:\c++\ltdtfinal\include\console.h
+	<iostream>
+	<string>
+	<vector>
+	"ThamQuan.h"
+	"DiaDiem.h"
+
+1796888018 c:\c++\ltdtfinal\include\thamquan.h
+	<vector>
+	<string>
+	"DoThi.h"
+	"DiaDiem.h"
+
+1796888018 c:\c++\ltdtfinal\include\dothi.h
+	<vector>
+
+1796888018 c:\c++\ltdtfinal\include\diadiem.h
+	<iostream>
+	<string>
+	<vector>
+
+1796888018 source:c:\c++\ltdtfinal\src\diadiem.cpp
+	"DiaDiem.h"
+	<fstream>
+	<sstream>
+	<iomanip>
+
+1796888018 source:c:\c++\ltdtfinal\src\dijkstra.cpp
+	"Dijkstra.h"
+	<queue>
+	<algorithm>
+
+1796888018 c:\c++\ltdtfinal\include\dijkstra.h
+	<vector>
+	<limits>
+	"DoThi.h"
+
+1796888018 source:c:\c++\ltdtfinal\src\dothi.cpp
+	"DoThi.h"
+
+1796888018 source:c:\c++\ltdtfinal\src\thamquan.cpp
+	"ThamQuan.h"
+	"Dijkstra.h"
+	<iostream>
+	<algorithm>
+	<fstream>
+	<iomanip>
+
+1796888018 source:c:\c++\ltdtfinal\main.cpp
+	<iostream>
+	<vector>
+	<windows.h>
+	"DiaDiem.h"
+	"DoThi.h"
+	"ThamQuan.h"
+	"Dijkstra.h"
+	"Console.h"
+
