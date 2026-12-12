@@ -1,0 +1,12 @@
+DD01|Dinh Doc Lap||Chua cap nhat|10.776900|106.695300|
+DD02|Nha tho Duc Ba||Chua cap nhat|10.779800|106.699000|
+DD03|Buu dien Thanh pho||Chua cap nhat|10.779900|106.699800|
+DD04|Pho di bo Nguyen Hue||Chua cap nhat|10.774500|106.703500|
+DD05|Cho Ben Thanh||Chua cap nhat|10.772500|106.698000|
+DD06|Bao tang Chung tich Chien tranh||Chua cap nhat|10.779400|106.692200|
+DD07|Nha hat Thanh pho||Chua cap nhat|10.776700|106.703000|
+DD08|Toa nha Bitexco||Chua cap nhat|10.771700|106.704400|
+DD09|Thao Cam Vien Sai Gon||Chua cap nhat|10.787500|106.705000|
+DD10|Ben Nha Rong||Chua cap nhat|10.768100|106.706800|
+DD11|Chua Ngoc Hoang||Chua cap nhat|10.791900|106.698500|
+DD12|Landmark 81||Landmark 81 là tòa nhà cao nhất Việt Nam |10.795000|106.721800|

@@ -1,0 +1,804 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Planner</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#f4f6f8}
+.header{height:60px;background:#198754;color:white;display:flex;align-items:center;padding:0 24px;font-size:21px;font-weight:bold}
+.container{display:flex;height:calc(100vh - 60px)}
+.side{width:400px;background:white;padding:16px;overflow-y:auto;box-shadow:2px 0 5px #0001}
+.tabs{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
+button{padding:9px;background:#198754;color:white;border:0;border-radius:6px;cursor:pointer;font-size:13px}
+button:hover{background:#146c43}
+.tabs button{flex:1;background:#6c757d}
+.tabs button.on{background:#198754}
+label{display:block;margin:10px 0 4px;font-weight:bold;font-size:13px}
+input,select,textarea{width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;margin-bottom:5px}
+textarea{resize:vertical;min-height:60px}
+button.full{width:100%;margin-top:8px}
+button.gray{background:#6c757d}
+button.red{background:#dc3545}
+button.orange{background:#fd7e14}
+.status{padding:9px 11px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:12px}
+.ok{background:#e8f5e9;color:#146c43}
+.warn{background:#fff3cd;color:#664d03}
+.error{background:#f8d7da;color:#842029}
+.hide{display:none!important}
+.list{list-style:none;border:1px solid #eee;border-radius:6px;max-height:230px;overflow-y:auto}
+.list li{padding:9px;border-bottom:1px solid #eee;font-size:13px}
+.list li:last-child{border-bottom:0}
+.list li.active{background:#e8f5e9}
+.list li button{margin:4px 3px 0 0}
+.section{border-top:1px solid #ddd;margin-top:16px;padding-top:12px}
+.section h3{font-size:16px;color:#198754;margin-bottom:8px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.note{font-size:12px;color:#666;line-height:1.5;margin:6px 0}
+#result h3{margin:16px 0 6px;color:#198754;font-size:16px}
+.route{padding-left:24px;margin:8px 0}
+.route li{padding:7px 0;border-bottom:1px solid #eee;font-size:14px}
+.route small{color:#666}
+.total{background:#e8f5e9;padding:12px;border-radius:8px;margin-top:10px}
+.total strong{color:#198754;font-size:20px}
+#map{flex:1;height:100%;background:#fff}
+.diem{width:28px;height:28px;line-height:24px;border-radius:50%;color:white;font-weight:bold;font-size:12px;text-align:center;border:2px solid white;box-shadow:0 0 4px #555}
+</style>
+</head>
+
+<body>
+
+<div class="header">Travel Planner - Chương trình tham quan du lịch</div>
+
+<div class="container">
+<div class="side">
+
+<div class="tabs">
+<button id="t1" class="on">Danh sách</button>
+<button id="t2">Tìm đường</button>
+<button id="t3">Lộ trình</button>
+<button id="t4">Quản lý</button>
+</div>
+
+<div id="status" class="status warn">Đang tải dữ liệu...</div>
+
+<!-- DANH SÁCH -->
+<div id="p1">
+<h3>Danh sách địa điểm</h3>
+<ul class="list" id="placeList"></ul>
+</div>
+
+<!-- TÌM ĐƯỜNG -->
+<div id="p2" class="hide">
+<label>Địa điểm xuất phát</label>
+<select id="a2"></select>
+
+<label>Địa điểm đến</label>
+<select id="b2"></select>
+
+<button class="full" id="go2">Tìm đường ngắn nhất</button>
+</div>
+
+<!-- LỘ TRÌNH -->
+<div id="p3" class="hide">
+<label>Địa điểm xuất phát</label>
+<select id="s3"></select>
+
+<label>Các địa điểm muốn ghé</label>
+<ul class="list" id="chk"></ul>
+
+<label>Chế độ</label>
+<select id="mode">
+<option value="1">Đi tới điểm gần nhất trước</option>
+<option value="2">Thứ tự tối ưu (Held-Karp)</option>
+</select>
+
+<div style="display:flex;gap:8px;align-items:center;margin-top:12px">
+<input type="checkbox" id="quayVe" style="width:auto">
+<label for="quayVe" style="margin:0;font-weight:normal">Quay về điểm xuất phát</label>
+</div>
+
+<button class="full" id="go3">Lập lộ trình</button>
+</div>
+
+<!-- QUẢN LÝ -->
+<div id="p4" class="hide">
+
+<div class="section">
+<h3>Thêm địa điểm</h3>
+
+<label>Tên địa điểm</label>
+<input id="ten" placeholder="Nhập tên địa điểm">
+
+<label>Địa chỉ</label>
+<input id="diaChi" placeholder="Nhập địa chỉ">
+
+<label>Mô tả</label>
+<textarea id="moTa" placeholder="Mô tả địa điểm"></textarea>
+
+<label>Giờ mở cửa</label>
+<input id="gioMoCua" placeholder="Ví dụ: 8:00 - 17:00">
+
+<div class="row">
+<div>
+<label>Vĩ độ</label>
+<input id="viDo" type="number" step="any" placeholder="Vĩ độ">
+</div>
+<div>
+<label>Kinh độ</label>
+<input id="kinhDo" type="number" step="any" placeholder="Kinh độ">
+</div>
+</div>
+
+<button class="full orange" id="chonViTri">Chọn vị trí trên bản đồ</button>
+<button class="full" id="them">Thêm địa điểm</button>
+<p class="note">Bấm nút chọn vị trí, sau đó bấm vào bản đồ để lấy tọa độ.</p>
+</div>
+
+<div class="section">
+<h3>Sửa / Xóa địa điểm</h3>
+
+<label>Chọn địa điểm</label>
+<select id="chonDiaDiem"></select>
+
+<button class="full gray" id="napThongTin">Tải thông tin địa điểm</button>
+<button class="full" id="capNhat">Lưu chỉnh sửa</button>
+<button class="full red" id="xoa">Xóa địa điểm</button>
+</div>
+
+<div class="section">
+<h3>Tạo đường nối</h3>
+
+<label>Địa điểm thứ nhất</label>
+<select id="duongA"></select>
+
+<label>Địa điểm thứ hai</label>
+<select id="duongB"></select>
+
+<label>Khoảng cách (km)</label>
+<input id="km" type="number" step="0.01" min="0.01" placeholder="Ví dụ: 1.5">
+
+<button class="full" id="taoDuong">Lưu đường nối</button>
+<p class="note">Đường nối được lưu vào duong_di.txt. Đây là cạnh của đồ thị, không phải đường đi thực tế được định tuyến tự động.</p>
+</div>
+
+<div class="section">
+<h3>Các đường nối hiện có</h3>
+<ul class="list" id="roadList"></ul>
+</div>
+
+</div>
+
+<div id="result"></div>
+</div>
+
+<div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[c]);
+
+function setStatus(type, text) {
+  $('status').className = 'status ' + type;
+  $('status').textContent = text;
+}
+
+async function api(path, method='GET', data=null) {
+  const options = {method, headers:{}};
+
+  if (data) {
+    options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    options.body = new URLSearchParams(data).toString();
+  }
+
+  const response = await fetch(path, options);
+  if (!response.ok) throw new Error('Lỗi HTTP: ' + response.status);
+  return await response.json();
+}
+
+const map = L.map('map', {attributionControl:false})
+  .setView([10.7769,106.7009],13);
+
+let P = [];
+let E = [];
+let markers = [];
+let roadLayers = [];
+let routeLayer = null;
+let dangChonViTri = false;
+let selectedID = null;
+
+function taoIcon(color, text='') {
+  return L.divIcon({
+    className:'',
+    html:'<div class="diem" style="background:'+color+'">'+text+'</div>',
+    iconSize:[28,28],
+    iconAnchor:[14,14]
+  });
+}
+
+function timIndex(id) {
+  return P.findIndex(p => p.ma === id);
+}
+
+function capNhatSelect() {
+  const opts = P.map((p,i) =>
+    '<option value="'+esc(p.ma)+'">'+(i+1)+'. '+esc(p.ten)+'</option>'
+  ).join('');
+
+  ['chonDiaDiem','duongA','duongB'].forEach(id => {
+    const old = $(id).value;
+    $(id).innerHTML = opts;
+    if (P.some(p => p.ma === old)) $(id).value = old;
+  });
+
+  const indexOpts = P.map((p,i) =>
+    '<option value="'+i+'">'+(i+1)+'. '+esc(p.ten)+'</option>'
+  ).join('');
+
+  ['a2','b2','s3'].forEach(id => {
+    const old = $(id).value;
+    $(id).innerHTML = indexOpts;
+    if (old !== '' && +old < P.length) $(id).value = old;
+  });
+
+  if (P.length > 1 && $('b2').value === $('a2').value)
+    $('b2').value = 1;
+}
+
+function veBanDo() {
+  markers.forEach(m => map.removeLayer(m));
+  roadLayers.forEach(m => map.removeLayer(m));
+
+  markers = [];
+  roadLayers = [];
+
+  E.forEach(d => {
+    const a = timIndex(d.a);
+    const b = timIndex(d.b);
+
+    if (a < 0 || b < 0) return;
+
+    const line = L.polyline([
+      [P[a].viDo,P[a].kinhDo],
+      [P[b].viDo,P[b].kinhDo]
+    ], {
+      color:'#9aa5b1',
+      weight:3,
+      opacity:.8
+    }).addTo(map);
+
+    line.bindTooltip(d.km + ' km');
+    roadLayers.push(line);
+  });
+
+  P.forEach((p,i) => {
+    const marker = L.marker(
+      [p.viDo,p.kinhDo],
+      {icon:taoIcon('#198754',i+1)}
+    ).addTo(map);
+
+    marker.bindPopup(
+      '<b>'+esc(p.ten)+'</b><br>'+
+      'Mã: '+esc(p.ma)+'<br>'+
+      'Địa chỉ: '+esc(p.diaChi)+'<br>'+
+      'Mô tả: '+esc(p.moTa)
+    );
+
+    markers.push(marker);
+  });
+}
+
+function hienDanhSach() {
+  $('placeList').innerHTML = '';
+
+  P.forEach((p,i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<b>'+(i+1)+'. '+esc(p.ten)+'</b><br>'+
+      '<small>'+esc(p.diaChi)+'</small>';
+
+    li.onclick = () => {
+      map.flyTo([p.viDo,p.kinhDo],16);
+      markers[i].openPopup();
+    };
+
+    $('placeList').appendChild(li);
+  });
+}
+
+function hienDanhSachDuong() {
+  $('roadList').innerHTML = '';
+
+  E.forEach(d => {
+    const a = P[timIndex(d.a)];
+    const b = P[timIndex(d.b)];
+
+    if (!a || !b) return;
+
+    const li = document.createElement('li');
+    li.textContent = a.ten+' ↔ '+b.ten+' : '+d.km+' km';
+    $('roadList').appendChild(li);
+  });
+}
+
+async function taiDuLieu() {
+  try {
+    const [locations, roads] = await Promise.all([
+      api('/api/locations'),
+      api('/api/roads')
+    ]);
+
+    P = locations.diaDiem || [];
+    E = roads.duong || [];
+
+    capNhatSelect();
+    veBanDo();
+    hienDanhSach();
+    hienDanhSachDuong();
+    taoDanhSachCheck();
+
+    setStatus('ok','Đã tải '+P.length+' địa điểm và '+E.length+' đường nối.');
+
+  } catch (err) {
+    setStatus('error','Không tải được dữ liệu: '+err.message);
+  }
+}
+
+
+// ---------- CHỌN VỊ TRÍ TRÊN BẢN ĐỒ ----------
+
+let markerTam = null;
+
+$('chonViTri').onclick = () => {
+  dangChonViTri = true;
+
+  map.getContainer().style.cursor = 'crosshair';
+
+  setStatus(
+    'warn',
+    'Đang chọn vị trí: Hãy nhấn chuột trái vào vị trí muốn thêm trên bản đồ.'
+  );
+};
+
+map.on('click', e => {
+  if (!dangChonViTri) return;
+
+  const lat = e.latlng.lat;
+  const lng = e.latlng.lng;
+
+  // Điền tọa độ vào biểu mẫu
+  $('viDo').value = lat.toFixed(6);
+  $('kinhDo').value = lng.toFixed(6);
+
+  // Xóa marker tạm trước đó
+  if (markerTam) {
+    map.removeLayer(markerTam);
+  }
+
+  // Đánh dấu vị trí vừa chọn
+  markerTam = L.marker([lat, lng])
+    .addTo(map)
+    .bindPopup('Vị trí địa điểm mới')
+    .openPopup();
+
+  dangChonViTri = false;
+  map.getContainer().style.cursor = '';
+
+  setStatus('ok', 'Đã chọn tọa độ thành công!');
+});
+
+// ---------- SỬA ĐỊA ĐIỂM ----------
+
+$('napThongTin').onclick = () => {
+  const p = P.find(x => x.ma === $('chonDiaDiem').value);
+  if (!p) return;
+
+  selectedID = p.ma;
+
+  $('ten').value = p.ten;
+  $('diaChi').value = p.diaChi;
+  $('moTa').value = p.moTa;
+  $('viDo').value = p.viDo;
+  $('kinhDo').value = p.kinhDo;
+  $('gioMoCua').value = p.gioMoCua || '';
+
+  map.flyTo([p.viDo,p.kinhDo],16);
+
+  setStatus('ok','Đã tải thông tin '+p.ten+'. Chỉnh sửa rồi bấm Lưu chỉnh sửa.');
+};
+
+$('capNhat').onclick = async () => {
+  if (!selectedID) {
+    setStatus('error','Hãy chọn và tải địa điểm cần sửa trước.');
+    return;
+  }
+
+  const data = {
+    ma:selectedID,
+    ten:$('ten').value.trim(),
+    diaChi:$('diaChi').value.trim(),
+    moTa:$('moTa').value.trim(),
+    gioMoCua:$('gioMoCua').value.trim(),
+    viDo:$('viDo').value,
+    kinhDo:$('kinhDo').value
+  };
+
+  try {
+    const result = await api('/api/locations','PUT',data);
+
+    if (!result.thanhCong) {
+      setStatus('error',result.thongBao);
+      return;
+    }
+
+    selectedID = null;
+    await taiDuLieu();
+    setStatus('ok',result.thongBao);
+
+  } catch(err) {
+    setStatus('error','Không cập nhật được: '+err.message);
+  }
+};
+
+// ---------- XÓA ĐỊA ĐIỂM ----------
+
+$('xoa').onclick = async () => {
+  const ma = $('chonDiaDiem').value;
+  const p = P.find(x => x.ma === ma);
+
+  if (!p) return;
+
+  if (!confirm('Bạn có chắc muốn xóa địa điểm "'+p.ten+
+    '" và các đường nối liên quan không?')) return;
+
+  try {
+    const result = await api('/api/locations','DELETE',{ma});
+
+    if (!result.thanhCong) {
+      setStatus('error',result.thongBao);
+      return;
+    }
+
+    selectedID = null;
+    await taiDuLieu();
+    setStatus('ok',result.thongBao);
+
+  } catch(err) {
+    setStatus('error','Không xóa được: '+err.message);
+  }
+};
+
+// ---------- TẠO ĐƯỜNG NỐI ----------
+
+$('taoDuong').onclick = async () => {
+  const a = $('duongA').value;
+  const b = $('duongB').value;
+  const km = $('km').value;
+
+  if (!a || !b || a === b || !km || Number(km) <= 0) {
+    setStatus('error','Vui lòng chọn hai địa điểm khác nhau và nhập khoảng cách hợp lệ.');
+    return;
+  }
+
+  try {
+    const result = await api('/api/roads','POST',{a,b,km});
+
+    if (!result.thanhCong) {
+      setStatus('error',result.thongBao);
+      return;
+    }
+
+    $('km').value = '';
+    await taiDuLieu();
+    setStatus('ok',result.thongBao);
+
+  } catch(err) {
+    setStatus('error','Không tạo được đường: '+err.message);
+  }
+};
+
+// ---------- ĐỒ THỊ VÀ DIJKSTRA ----------
+
+function taoDoThi() {
+  const n = P.length;
+  const adj = Array.from({length:n},()=>[]);
+
+  E.forEach(d => {
+    const u = timIndex(d.a);
+    const v = timIndex(d.b);
+
+    if (u < 0 || v < 0) return;
+
+    adj[u].push([v,Number(d.km)]);
+    adj[v].push([u,Number(d.km)]);
+  });
+
+  return adj;
+}
+
+function dijkstra(s,adj) {
+  const n = P.length;
+  const d = Array(n).fill(Infinity);
+  const pre = Array(n).fill(-1);
+  const done = Array(n).fill(false);
+
+  d[s] = 0;
+
+  for (let it=0;it<n;it++) {
+    let u=-1;
+
+    for (let i=0;i<n;i++)
+      if (!done[i] && (u<0 || d[i]<d[u])) u=i;
+
+    if (u<0 || d[u]===Infinity) break;
+
+    done[u]=true;
+
+    for (const [v,w] of adj[u]) {
+      if (d[u]+w<d[v]) {
+        d[v]=d[u]+w;
+        pre[v]=u;
+      }
+    }
+  }
+
+  return {d,pre};
+}
+
+function truyVet(r,t) {
+  const path=[];
+
+  for (let x=t;x!==-1;x=r.pre[x])
+    path.push(x);
+
+  return path.reverse();
+}
+
+function ghep(thuTu,adj) {
+  const duongDi=[],chang=[];
+  let tong=0;
+
+  for (let i=0;i+1<thuTu.length;i++) {
+    const r=dijkstra(thuTu[i],adj);
+    const b=thuTu[i+1];
+
+    if (r.d[b]===Infinity)
+      return {loi:'Không có đường đi giữa '+P[thuTu[i]].ten+' và '+P[b].ten};
+
+    const path=truyVet(r,b);
+
+    chang.push({den:b,km:r.d[b],path});
+    duongDi.push(...(duongDi.length?path.slice(1):path));
+    tong+=r.d[b];
+  }
+
+  if (thuTu.length===1) duongDi.push(thuTu[0]);
+
+  return {thuTu,chang,duongDi,tong};
+}
+
+function thamLam(s,cg,quayVe,adj) {
+  const conLai=cg.slice();
+  const tt=[s];
+  let cur=s;
+
+  while (conLai.length) {
+    const r=dijkstra(cur,adj);
+    let bi=-1,bd=Infinity;
+
+    conLai.forEach((v,i)=>{
+      if (r.d[v]<bd) {
+        bd=r.d[v];
+        bi=i;
+      }
+    });
+
+    if (bi<0 || bd===Infinity)
+      return {loi:'Có địa điểm không thể đến được.'};
+
+    cur=conLai.splice(bi,1)[0];
+    tt.push(cur);
+  }
+
+  if (quayVe && tt.length>1) tt.push(s);
+
+  return ghep(tt,adj);
+}
+
+function toiUu(s,cg,quayVe,adj) {
+  const k=cg.length;
+
+  if (k>15)
+    return {loi:'Tối đa 15 địa điểm cho chế độ Held-Karp.'};
+
+  const nut=[s,...cg];
+  const d=nut.map(a=>{
+    const r=dijkstra(a,adj);
+    return nut.map(b=>r.d[b]);
+  });
+
+  for (let i=0;i<=k;i++)
+    for (let j=0;j<=k;j++)
+      if (i!==j && d[i][j]===Infinity)
+        return {loi:'Có địa điểm không thể kết nối.'};
+
+  const T=1<<k;
+  const dp=Array.from({length:T},()=>Array(k).fill(Infinity));
+  const cha=Array.from({length:T},()=>Array(k).fill(-1));
+
+  for (let i=0;i<k;i++)
+    dp[1<<i][i]=d[0][i+1];
+
+  for (let m=1;m<T;m++)
+    for (let i=0;i<k;i++) {
+      if (!(m&(1<<i)) || dp[m][i]===Infinity) continue;
+
+      for (let j=0;j<k;j++) {
+        if (m&(1<<j)) continue;
+
+        const nm=m|(1<<j);
+        const nd=dp[m][i]+d[i+1][j+1];
+
+        if (nd<dp[nm][j]) {
+          dp[nm][j]=nd;
+          cha[nm][j]=i;
+        }
+      }
+    }
+
+  let cuoi=-1,tot=Infinity;
+
+  for (let i=0;i<k;i++) {
+    const c=dp[T-1][i]+(quayVe?d[i+1][0]:0);
+
+    if (c<tot) {
+      tot=c;
+      cuoi=i;
+    }
+  }
+
+  const ngich=[];
+  let m=T-1,cur=cuoi;
+
+  while (cur!==-1) {
+    ngich.push(nut[cur+1]);
+    const p=cha[m][cur];
+    m^=1<<cur;
+    cur=p;
+  }
+
+  const tt=[s,...ngich.reverse()];
+  if (quayVe) tt.push(s);
+
+  return ghep(tt,adj);
+}
+
+// ---------- HIỂN THỊ LỘ TRÌNH ----------
+
+function xoaLoTrinh() {
+  if (routeLayer) {
+    map.removeLayer(routeLayer);
+    routeLayer=null;
+  }
+}
+
+function hienKetQua(res,title) {
+  xoaLoTrinh();
+
+  if (res.loi) {
+    setStatus('error',res.loi);
+    $('result').innerHTML='';
+    return;
+  }
+
+  setStatus('ok','Đã lập lộ trình.');
+  routeLayer=L.polyline(
+    res.duongDi.map(i=>[P[i].viDo,P[i].kinhDo]),
+    {color:'#dc3545',weight:5,opacity:.85}
+  ).addTo(map);
+
+  map.fitBounds(routeLayer.getBounds(),{padding:[40,40]});
+
+  let html='<h3>'+esc(title)+'</h3><ol class="route">';
+
+  res.chang.forEach(c=>{
+    html+='<li><b>'+esc(P[c.den].ten)+'</b> ('+
+      c.km.toFixed(2)+' km)<br><small>'+
+      esc(c.path.map(x=>P[x].ten).join(' → '))+
+      '</small></li>';
+  });
+
+  html+='</ol><div class="total">Tổng quãng đường<br><strong>'+
+    res.tong.toFixed(2)+' km</strong></div>';
+
+  $('result').innerHTML=html;
+}
+
+// ---------- DANH SÁCH CHỌN ĐIỂM ----------
+
+function taoDanhSachCheck() {
+  $('chk').innerHTML=P.map((p,i)=>
+    '<li><label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:normal">'+
+    '<input type="checkbox" class="chk" value="'+i+'" style="width:auto">'+
+    esc(p.ten)+'</label></li>'
+  ).join('');
+
+  capNhatCheck();
+}
+
+function capNhatCheck() {
+  document.querySelectorAll('.chk').forEach(c=>{
+    const disable=+c.value===+$('s3').value;
+    if (disable) c.checked=false;
+    c.disabled=disable;
+  });
+}
+
+$('s3').onchange=capNhatCheck;
+
+$('go2').onclick=()=>{
+  const a=+$('a2').value;
+  const b=+$('b2').value;
+
+  if (a===b) {
+    setStatus('error','Hai địa điểm phải khác nhau.');
+    return;
+  }
+
+  hienKetQua(ghep([a,b],taoDoThi()),
+    'Đường đi ngắn nhất: '+P[a].ten+' → '+P[b].ten);
+};
+
+$('go3').onclick=()=>{
+  const s=+$('s3').value;
+  const cg=[...document.querySelectorAll('.chk:checked')].map(c=>+c.value);
+
+  if (!cg.length) {
+    setStatus('error','Hãy chọn ít nhất một địa điểm muốn ghé.');
+    return;
+  }
+
+  const adj=taoDoThi();
+  const quayVe=$('quayVe').checked;
+
+  const res=$('mode').value==='1'
+    ? thamLam(s,cg,quayVe,adj)
+    : toiUu(s,cg,quayVe,adj);
+
+  hienKetQua(res,'Lộ trình tham quan');
+};
+
+
+
+// ---------- TAB ----------
+
+function tab(k) {
+  [1,2,3,4].forEach(i=>{
+    $('p'+i).classList.toggle('hide',i!==k);
+    $('t'+i).classList.toggle('on',i===k);
+  });
+
+  xoaLoTrinh();
+}
+
+[1,2,3,4].forEach(k=>{
+  $('t'+k).onclick=()=>tab(k);
+});
+
+// ---------- KHỞI ĐỘNG ----------
+
+taiDuLieu();
+</script>
+</body>
+</html>
